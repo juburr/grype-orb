@@ -21,6 +21,15 @@ inputs:
   only_fixed:
     description: When true, report only vulnerabilities that have a fix.
     default: "false"
+  scope:
+    description: >
+      Image layers to search, passed to Grype as --scope: squashed (the
+      final filesystem), all-layers (also packages that a later layer
+      removes) or deep-squashed. Empty passes no --scope, leaving
+      search.scope in your Grype config or GRYPE_SEARCH_SCOPE, and otherwise
+      Grype's default, squashed. Grype before 0.122.0 records the scope in
+      its report but searches the squashed filesystem; the step warns then.
+    default: ""
   output:
     description: >
       Reports to write, in Grype's own -o syntax: a comma-separated list of
@@ -57,6 +66,7 @@ runs:
         PARAM_FAIL_ON: ${{ inputs.fail_on }}
         PARAM_ONLY_FIXED: ${{ inputs.only_fixed }}
         PARAM_OUTPUT: ${{ inputs.output }}
+        PARAM_SCOPE: ${{ inputs.scope }}
         PARAM_SOURCE: ${{ inputs.source }}
         PARAM_VEX: ${{ inputs.vex }}
       run: bash "${GITHUB_ACTION_PATH}/../run_script.sh" "${GITHUB_ACTION_PATH}/../../src/scripts/scan.sh"

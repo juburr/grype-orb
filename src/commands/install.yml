@@ -30,9 +30,9 @@ parameters:
       verification and is not recommended.
   version:
     type: string
-    default: "0.119.0"
+    default: "0.122.1"
     description: >
-      Version of Grype to install, such as 0.119.0. A leading "v" is
+      Version of Grype to install, such as 0.122.1. A leading "v" is
       ignored, and environment variables are expanded.
 steps:
   - when:

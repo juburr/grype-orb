@@ -26,6 +26,17 @@ parameters:
     type: boolean
     default: false
     description: When true, report only vulnerabilities that have a fix.
+  scope:
+    type: enum
+    enum: ["", "squashed", "all-layers", "deep-squashed"]
+    default: ""
+    description: >
+      Image layers to search, passed to Grype as --scope: squashed (the
+      final filesystem), all-layers (also packages that a later layer
+      removes) or deep-squashed. Empty passes no --scope, leaving
+      search.scope in your Grype config or GRYPE_SEARCH_SCOPE, and otherwise
+      Grype's default, squashed. Grype before 0.122.0 records the scope in
+      its report but searches the squashed filesystem; the step warns then.
   vex:
     type: string
     default: ""
@@ -59,6 +70,7 @@ steps:
         PARAM_CONFIG: << parameters.config >>
         PARAM_ONLY_FIXED: << parameters.only_fixed >>
         PARAM_OUTPUT: << parameters.output >>
+        PARAM_SCOPE: << parameters.scope >>
         PARAM_SOURCE: << parameters.source >>
         PARAM_VEX: << parameters.vex >>
       command: << include(scripts/scan.sh) >>

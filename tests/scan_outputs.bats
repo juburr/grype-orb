@@ -57,7 +57,7 @@ output_args() {
 # empty argument. So check the exact arguments, one per line.
 @test "optional parameters left at their defaults add no arguments to the scan" {
     [ "${PARAM_FAIL_ON}" = never ]
-    [ -z "${PARAM_CONFIG}${PARAM_VEX}" ]
+    [ -z "${PARAM_CONFIG}${PARAM_VEX}${PARAM_SCOPE}" ]
     [ "${PARAM_ONLY_FIXED}" = false ]
 
     run bash "${SCRIPTS_DIR}/scan.sh"
@@ -76,6 +76,43 @@ output_args() {
 
         [ "${status}" -eq 0 ]
         printf '%s\n' sbom:./sbom.json -o sarif --add-cpes-if-none -vv --fail-on "${level}" | diff - "${GRYPE_ARGS}"
+    done
+}
+
+@test "scope passes a Grype scope as --scope" {
+    local scope
+    for scope in squashed all-layers deep-squashed; do
+        export PARAM_SCOPE="${scope}" FAKE_GRYPE_VERSION=0.122.0
+
+        run bash "${SCRIPTS_DIR}/scan.sh"
+
+        [ "${status}" -eq 0 ]
+        [[ "${output}" != *"WARN:"* ]]
+        printf '%s\n' sbom:./sbom.json -o sarif --add-cpes-if-none -vv --scope "${scope}" | diff - "${GRYPE_ARGS}"
+    done
+}
+
+@test "a scope other than squashed warns on Grype before 0.122.0, and still passes it" {
+    export PARAM_SCOPE=all-layers FAKE_GRYPE_VERSION=0.121.3
+
+    run bash "${SCRIPTS_DIR}/scan.sh"
+
+    [ "${status}" -eq 0 ]
+    [[ "${output}" == *"WARN: Grype 0.121.3 records scope all-layers in its report but searches the squashed filesystem."* ]]
+    printf '%s\n' sbom:./sbom.json -o sarif --add-cpes-if-none -vv --scope all-layers | diff - "${GRYPE_ARGS}"
+}
+
+@test "scope rejects anything but a Grype scope or empty" {
+    local value
+    for value in true ALL-LAYERS "all-layers x"; do
+        export PARAM_SCOPE="${value}"
+        rm -f "${GRYPE_ARGS}"
+
+        run bash "${SCRIPTS_DIR}/scan.sh"
+
+        [ "${status}" -eq 2 ]
+        [[ "${output}" == *"ERROR: scope must be squashed, all-layers, deep-squashed, or empty; got '${value}'."* ]]
+        [ ! -e "${GRYPE_ARGS}" ]
     done
 }
 

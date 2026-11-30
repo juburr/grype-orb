@@ -17,6 +17,7 @@ subst() {
 FAIL_ON=$(subst "${PARAM_FAIL_ON}")
 CONFIG=$(subst "${PARAM_CONFIG}")
 ONLY_FIXED=$(subst "${PARAM_ONLY_FIXED}")
+SCOPE=$(subst "${PARAM_SCOPE}")
 OUTPUT=$(subst "${PARAM_OUTPUT}")
 SOURCE=$(subst "${PARAM_SOURCE}")
 VEX=$(subst "${PARAM_VEX}")
@@ -118,6 +119,7 @@ echo "  FAIL_ON: ${FAIL_ON}"
 echo "  SOURCE: ${SOURCE}"
 echo "  CONFIG: ${CONFIG:-<default>}"
 echo "  ONLY_FIXED: ${ONLY_FIXED}"
+echo "  SCOPE: ${SCOPE:-<default>}"
 echo "  OUTPUT: ${OUTPUT}"
 echo "  VEX: ${VEX:-<none>}"
 
@@ -145,6 +147,30 @@ case "${ONLY_FIXED}" in
         ;;
     *)
         echo "ERROR: only_fixed must resolve to true or false, got: ${ONLY_FIXED}" >&2
+        exit 2
+        ;;
+esac
+
+# Grype 0.122.0 is the first release that searches the layers --scope names;
+# earlier ones record the scope in the report but search the squashed
+# filesystem.
+MIN_SCOPE_VERSION="0.122.0"
+SCOPE_ARG=()
+case "${SCOPE}" in
+    "") ;;
+    squashed|all-layers|deep-squashed)
+        SCOPE_ARG=(--scope "${SCOPE}")
+        if [[ "${SCOPE}" != squashed ]]; then
+            SCOPE_GRYPE_VERSION=$(grype version | awk '/^Version:/ { sub(/^v/, "", $2); print $2 }')
+            if [[ ! "${SCOPE_GRYPE_VERSION}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] ||
+                [[ "$(printf '%s\n' "${MIN_SCOPE_VERSION}" "${SCOPE_GRYPE_VERSION}" | sort -V | head -n 1)" != "${MIN_SCOPE_VERSION}" ]]; then
+                echo "WARN: Grype ${SCOPE_GRYPE_VERSION:-of an unknown version} records scope ${SCOPE} in its report but searches the squashed filesystem." >&2
+                echo "WARN: Install Grype ${MIN_SCOPE_VERSION} or later for ${SCOPE} to take effect." >&2
+            fi
+        fi
+        ;;
+    *)
+        echo "ERROR: scope must be squashed, all-layers, deep-squashed, or empty; got '${SCOPE}'." >&2
         exit 2
         ;;
 esac
@@ -211,7 +237,8 @@ fi
 
 grype "${SOURCE}" ${OUTPUT_ARGS[@]+"${OUTPUT_ARGS[@]}"} --add-cpes-if-none -vv \
     ${FAIL_ARG[@]+"${FAIL_ARG[@]}"} ${CONFIG_ARG[@]+"${CONFIG_ARG[@]}"} \
-    ${ONLY_FIXED_ARG[@]+"${ONLY_FIXED_ARG[@]}"} ${VEX_ARGS[@]+"${VEX_ARGS[@]}"} >&3
+    ${ONLY_FIXED_ARG[@]+"${ONLY_FIXED_ARG[@]}"} ${SCOPE_ARG[@]+"${SCOPE_ARG[@]}"} \
+    ${VEX_ARGS[@]+"${VEX_ARGS[@]}"} >&3
 
 for i in "${!REPORT_FORMATS[@]}"; do
     echo "Wrote the ${REPORT_FORMATS[i]} report to: ${REPORT_FILES[i]:-the step log}"
