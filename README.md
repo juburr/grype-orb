@@ -105,7 +105,7 @@ Install Grype, update its database, and scan. The jobs below fail if the image h
 version: 2.1
 
 orbs:
-  grype: juburr/grype-orb@1.1.2
+  grype: juburr/grype-orb@1.2.0
 
 jobs:
   vulnerability_scan:
@@ -139,9 +139,9 @@ jobs:
   vulnerability-scan:
     runs-on: ubuntu-24.04
     steps:
-      - uses: juburr/grype-orb/actions/install@v1.1.2
-      - uses: juburr/grype-orb/actions/update_database@v1.1.2
-      - uses: juburr/grype-orb/actions/scan@v1.1.2
+      - uses: juburr/grype-orb/actions/install@v1.2.0
+      - uses: juburr/grype-orb/actions/update_database@v1.2.0
+      - uses: juburr/grype-orb/actions/scan@v1.2.0
         with:
           source: gcr.io/distroless/base:latest
           fail_on: high
@@ -157,7 +157,7 @@ See [GitHub Actions](#-github-actions) for how the actions map to the orb's comm
 
 Swap in your image, push, and the SARIF report shows up under the job's **Artifacts** tab (on GitHub, the run's **Artifacts** section): with the default `output`, `scan` writes it to `grype-scan-results.sarif`. `source` also takes SBOMs, directories and more (see [Scan Sources](#-scan-sources)), and `output` can write JSON, CycloneDX or a table in the step log (see [Reports](#-reports)).
 
-CircleCI has no `latest` tag for registry orbs, so pin a release (for the actions, a release tag such as `v1.1.2`). The orb version badge above shows the newest one.
+CircleCI has no `latest` tag for registry orbs, so pin a release (for the actions, a release tag such as `v1.2.0`). The orb version badge above shows the newest one.
 
 > [!TIP]
 > Upgrading from `scan_image`? v1.0.0 renames it and several of its parameters. See [Upgrading](#-upgrading).
@@ -227,7 +227,7 @@ The `template` format also needs a Go template file, which `output` cannot name.
     output: json=forge.grype.json
 ```
 
-Behavior verified against Grype 0.119.0, the default version:
+Behavior verified against Grype 0.122.1, the default version:
 
 - **Config file.** A config file's `vex-documents` key also works. Relative paths in it resolve against the working directory, not the config file's location.
 - **`vex` replaces `vex-documents`.** Grype does not merge the two lists. When `vex` is set, documents from Grype's own configuration stop applying, whether they come from the file named by `config`, a config file Grype finds on its own (such as `./.grype.yaml`), or `GRYPE_VEX_DOCUMENTS`. The orb asks Grype for its resolved configuration (`grype config --load`, available from Grype 0.78.0) and prints a warning when it lists any. Keep every document in one of the two places.
@@ -244,7 +244,7 @@ Pin the executor image and the Grype release with pipeline parameters, so neithe
 version: 2.1
 
 orbs:
-  grype: juburr/grype-orb@1.1.2
+  grype: juburr/grype-orb@1.2.0
 
 parameters:
   cimg_base_version:
@@ -252,7 +252,7 @@ parameters:
     default: "current-22.04"
   grype_version:
     type: string
-    default: "0.119.0"
+    default: "0.122.1"
 
 jobs:
   scan_container:
@@ -311,7 +311,7 @@ Installs Grype for Linux on amd64 or arm64, matching the executor's CPU. In the 
 
 | Parameter | Default | Description |
 | --- | --- | --- |
-| `version` | `0.119.0` | Grype release to install; a leading `v` is ignored. Values that aren't a release version, such as `latest`, are rejected. |
+| `version` | `0.122.1` | Grype release to install; a leading `v` is ignored. Values that aren't a release version, such as `latest`, are rejected. |
 | `verify_checksums` | `strict` | `strict`, `known_versions` or `"false"`. See [Checksum Verification](#-checksum-verification). |
 | `caching` | `true` | Cache the Grype download, keyed by version, CPU architecture and home directory. Only verified downloads are cached, and they are verified again when restored. |
 | `install_path` | `$HOME/bin` | Absolute path of the directory to install into, writable without root. Created if needed, and added to `PATH` for later steps when it isn't already on it. A leading `~/` is expanded. |
@@ -334,6 +334,7 @@ Scans an image, SBOM, directory or other Grype source, writes reports, and can f
 | `source` | *required* | Any Grype source: an image reference, or a scheme such as `sbom:`, `dir:`, `registry:`, `docker:`, `oci-dir:`, `cpes:` or `zarf:`. See [Scan Sources](#-scan-sources). |
 | `fail_on` | `never` | `critical`, `high`, `medium`, `low`, `negligible` or `never`. Fails the step when a vulnerability at or above this severity is found. `never` reports without gating, unless your Grype config or `GRYPE_FAIL_ON_SEVERITY` sets a threshold. See [Failing the Build](#-failing-the-build). |
 | `only_fixed` | `false` | Boolean. Report only vulnerabilities that have a fix. |
+| `scope` | *(empty)* | Image layers to search, passed as `--scope`: `squashed` (the final filesystem), `all-layers` (also packages that a later layer removes) or `deep-squashed`. Empty leaves it to `search.scope` in your Grype config or `GRYPE_SEARCH_SCOPE`, and otherwise Grype's default, `squashed`. Needs Grype 0.122.0 or later, the first release that searches the layers it names; older releases warn. |
 | `config` | *(empty)* | Grype configuration file, passed as `--config`. |
 | `vex` | *(empty)* | Comma-separated OpenVEX document paths. See [VEX](#-vex). |
 | `output` | `sarif=grype-scan-results.sarif` | Comma-separated `format` or `format=file` entries, in Grype's `-o` syntax. See [Reports](#-reports). |
@@ -348,13 +349,13 @@ Each of the orb's commands has a GitHub Action of the same name. The actions run
 | --- | --- | --- |
 | `juburr/grype-orb/actions/install` | [`grype/install`](#grypeinstall) | `version`, `verify_checksums`, `caching`, `install_path` |
 | `juburr/grype-orb/actions/update_database` | [`grype/update_database`](#grypeupdate_database) | `caching`, `database_dir` |
-| `juburr/grype-orb/actions/scan` | [`grype/scan`](#grypescan) | `source` (required), `fail_on`, `only_fixed`, `config`, `vex`, `output` |
+| `juburr/grype-orb/actions/scan` | [`grype/scan`](#grypescan) | `source` (required), `fail_on`, `only_fixed`, `scope`, `config`, `vex`, `output` |
 
 The [Quick Start](#-quick-start) shows a complete workflow. How they differ from the orb's commands:
 
-- **Versions.** An action is referenced by the repository's release tag, such as `v1.1.2`, the same tag the orb is published from. There is no moving major tag such as `v1` yet. For the strongest pinning, use the tag's commit SHA: `juburr/grype-orb/actions/scan@<sha> # v1.1.1`.
+- **Versions.** An action is referenced by the repository's release tag, such as `v1.2.0`, the same tag the orb is published from. There is no moving major tag such as `v1` yet. For the strongest pinning, use the tag's commit SHA: `juburr/grype-orb/actions/scan@<sha> # v1.1.1`.
 - **Environment variables.** The orb expands `$NAME` in its string parameters with the CircleCI CLI, which GitHub's runners don't have, so the actions take values as they are. Use GitHub's expressions instead, such as `source: ghcr.io/my-org/my-app:${{ github.sha }}`. A leading `~` in `install_path` and `database_dir` is still the home directory.
-- **`fail_on` and `only_fixed`.** CircleCI checks the orb's enum and boolean before any step runs. The action's inputs are plain strings, which the scan script checks before running Grype: `only_fixed` takes `true` or `false`.
+- **`fail_on`, `only_fixed` and `scope`.** CircleCI checks the orb's enums and boolean before any step runs. The action's inputs are plain strings, which the scan script checks before running Grype: `only_fixed` takes `true` or `false`.
 - **Caching.** `install` caches the verified release, and `update_database` the database, with [`actions/cache`](https://github.com/actions/cache), using the same key ingredients as the orb. As on CircleCI, the database is saved under a key naming the database, and the newest one built today, then on the two days before, then any, is restored. A job that restored the database it ends up with saves nothing. The caches count toward the repository's GitHub Actions cache storage, which GitHub limits (10 GB by default) by evicting the least recently used caches.
 - **`PATH` and `GRYPE_DB_CACHE_DIR`.** `install` puts `install_path` on the `PATH` of later steps through `GITHUB_PATH`, and `update_database` exports `GRYPE_DB_CACHE_DIR` through `GITHUB_ENV`.
 - **Reports.** As with the orb, reports stay where `output` puts them. Keep them with [`actions/upload-artifact`](https://github.com/actions/upload-artifact), or upload a SARIF report to GitHub code scanning.
